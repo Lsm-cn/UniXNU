@@ -1,10 +1,10 @@
 name: toolchain
 
-# Builds the Linux toolchain once and keeps it as an artifact, because the macOS
-# hosted runners are not being handed out. The kernel build already has a Linux
-# path (scripts/build-xnu-4k-baseline.sh switches on uname -s), and the only two
-# steps Linux cannot do -- --skip-setup and seed-data-grow -- are the ones a RAM
-# payload does not use.
+# Builds the Linux toolchain once and keeps it as a cache entry and an artifact.
+# The macOS hosted runners are not being handed out, and the kernel build already
+# has a Linux path: scripts/build-xnu-4k-baseline.sh switches on uname -s and
+# calls scripts/linux/prepare-xnu.py. The only two steps Linux cannot do are
+# --skip-setup and seed-data-grow, and a RAM payload uses neither.
 
 on:
   workflow_dispatch:
@@ -32,24 +32,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /opt/unixnu-linux
-          key: unixnu-linux-${{ '{{' }} hashFiles('UniXNU/scripts/linux/setup-toolchain.py') {{ '}}' }}
+          key: unixnu-linux-v1
       - name: build
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
+          set -eu
           cfg=$(command -v llvm-config || command -v llvm-config-18 || command -v llvm-config-19)
           echo "llvm-config: $cfg"
-          sudo --preserve-env=PATH python3 UniXNU/scripts/linux/setup-toolchain.py /opt/unixnu-linux --llvm-config "$cfg" -j "$(nproc)"
+          sudo --preserve-env=PATH python3 UniXNU/scripts/linux/setup-toolchain.py \
+            /opt/unixnu-linux --llvm-config "$cfg" -j "$(nproc)"
       - name: verify
         run: |
-          sudo /opt/unixnu-linux/llvm/bin/clang --version
+          set -eu
+          /opt/unixnu-linux/llvm/bin/clang --version
           ls /opt/unixnu-linux
           du -sh /opt/unixnu-linux
       - name: pack
         run: |
+          set -eu
           sudo tar -C /opt -czf "$RUNNER_TEMP/unixnu-linux.tar.gz" unixnu-linux
           ls -lh "$RUNNER_TEMP/unixnu-linux.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: unixnu-linux
-          path: ${{ '{{' }} runner.temp {{ '}}' }}/unixnu-linux.tar.gz
+          path: ${{ runner.temp }}/unixnu-linux.tar.gz
           retention-days: 30
