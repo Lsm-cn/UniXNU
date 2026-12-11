@@ -1,5 +1,8 @@
 name: runner-probe
-on: workflow_dispatch:
+
+on:
+  workflow_dispatch:
+
 jobs:
   probe:
     strategy:
@@ -10,4 +13,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: os
-        run: sw_vers; uname -a; xcodebuild -version
+        run: |
+          sw_vers
+          uname -a
+          xcodebuild -version
