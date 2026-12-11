@@ -1,0 +1,13 @@
+name: runner-probe
+on: workflow_dispatch:
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: os
+        run: sw_vers; uname -a; xcodebuild -version
